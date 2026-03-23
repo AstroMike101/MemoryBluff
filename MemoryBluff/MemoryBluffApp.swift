@@ -1,17 +1,14 @@
-//
-//  MemoryBluffApp.swift
-//  MemoryBluff
-//
-//  Created by Michael Chen on 3/22/26.
-//
-
 import SwiftUI
 
 @main
 struct MemoryBluffApp: App {
+    @StateObject private var game = GameState()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .environmentObject(game)
+                .preferredColorScheme(.dark)
         }
     }
 }
