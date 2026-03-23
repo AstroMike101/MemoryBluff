@@ -4,75 +4,214 @@ struct VotingView: View {
     @EnvironmentObject var game: GameState
     @State private var selectedIndex: Int? = nil
     @State private var confirmShown = false
+    @State private var headerAppeared = false
+    @State private var cardsAppeared = false
 
     var body: some View {
         ZStack {
             MBBackground()
+
             VStack(spacing: 0) {
-                VStack(spacing: 6) {
-                    Text("Round \(game.currentRound) of \(game.totalRounds)")
-                        .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(.white.opacity(0.4)).textCase(.uppercase).tracking(1).padding(.top, 28)
-                    Text("Who's Bluffing? 🕵️").font(.system(size: 32, weight: .black, design: .rounded)).foregroundColor(.mbYellow)
-                }.padding(.bottom, 8)
+                // ── Header ─────────────────────────────────
+                VStack(spacing: 8) {
+                    RoundPill(current: game.currentRound, total: game.totalRounds)
+                        .padding(.top, 28)
 
-                HStack(alignment: .top, spacing: 12) {
-                    Text("🗣️").font(.title2)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Discuss as a group").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(.white)
-                        Text("Go around, share what you saw, call each other out. When everyone agrees, tap the person you want to accuse.")
-                            .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(.white.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text("Who's Bluffing?")
+                        .font(.system(size: 32, weight: .black, design: .rounded))
+                        .foregroundStyle(LinearGradient(colors: [.mbYellow, .mbOrange], startPoint: .leading, endPoint: .trailing))
+                        .shadow(color: .mbYellow.opacity(0.2), radius: 8)
+                        .offset(y: headerAppeared ? 0 : 16)
+                        .opacity(headerAppeared ? 1 : 0)
+
+                    Text("Discuss, debate, then pick your suspect.")
+                        .font(.system(size: 14, weight: .medium, design: .rounded))
+                        .foregroundColor(.white.opacity(0.5))
+                        .offset(y: headerAppeared ? 0 : 10)
+                        .opacity(headerAppeared ? 1 : 0)
                 }
-                .padding(14).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal, 20).padding(.vertical, 12)
+                .animation(.spring(response: 0.5, dampingFraction: 0.7).delay(0.05), value: headerAppeared)
+                .padding(.bottom, 16)
 
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                // ── Debate reminder ────────────────────────
+                HStack(spacing: 12) {
+                    Text("🗣️").font(.title2)
+                    Text("Go around and say your fact out loud. Then accuse one person as a group.")
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundColor(.white.opacity(0.6))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.1), lineWidth: 1))
+                .padding(.horizontal, 20)
+                .padding(.bottom, 14)
+                .offset(y: headerAppeared ? 0 : 10)
+                .opacity(headerAppeared ? 1 : 0)
+                .animation(.spring(response: 0.5, dampingFraction: 0.7).delay(0.12), value: headerAppeared)
+
+                // ── Player grid ────────────────────────────
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(game.players.indices, id: \.self) { i in
-                            PlayerAccuseCard(name: game.players[i].name, isSelected: selectedIndex == i) {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedIndex = selectedIndex == i ? nil : i }
+                            AccuseCard(
+                                player: game.players[i],
+                                isSelected: selectedIndex == i,
+                                delay: Double(i) * 0.05
+                            ) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.65)) {
+                                    Haptics.selection()
+                                    selectedIndex = selectedIndex == i ? nil : i
+                                }
                             }
+                            .opacity(cardsAppeared ? 1 : 0)
+                            .offset(y: cardsAppeared ? 0 : 20)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.7).delay(Double(i) * 0.06), value: cardsAppeared)
                         }
                     }
-                    .padding(.horizontal, 20).padding(.bottom, 8)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 8)
                 }
 
+                // ── Action zone ────────────────────────────
                 VStack(spacing: 10) {
                     if let idx = selectedIndex {
-                        MBButton(title: "Accuse \(game.players[idx].name)! 👆", style: .danger) { confirmShown = true }
-                            .transition(.scale.combined(with: .opacity))
+                        MBButton(title: "Accuse \(game.players[idx].name)", style: .danger, icon: "hand.point.up.fill") {
+                            confirmShown = true
+                        }
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
                     } else {
-                        Text("Tap a player to select them").font(.system(size: 14, weight: .medium, design: .rounded)).foregroundColor(.white.opacity(0.3)).frame(maxWidth: .infinity).padding(.vertical, 16)
+                        Text("Select a suspect above")
+                            .font(.system(size: 14, weight: .medium, design: .rounded))
+                            .foregroundColor(.white.opacity(0.25))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 18)
+                            .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
                     }
-                    Button { game.revealResults(accusedIndex: nil) } label: {
-                        Text("No one — just reveal results").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundColor(.white.opacity(0.35))
+
+                    Button {
+                        Haptics.impact(.light)
+                        game.revealResults(accusedIndex: nil)
+                    } label: {
+                        Text("Skip — no accusation")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white.opacity(0.3))
                     }
                 }
-                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selectedIndex)
-                .padding(.horizontal, 28).padding(.bottom, 28).padding(.top, 8)
+                .animation(.spring(response: 0.35, dampingFraction: 0.7), value: selectedIndex)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 28)
+                .padding(.top, 4)
             }
         }
-        .confirmationDialog(selectedIndex != nil ? "Accuse \(game.players[selectedIndex!].name)?" : "", isPresented: $confirmShown, titleVisibility: .visible) {
-            Button("Yes, that's our pick!", role: .destructive) { game.revealResults(accusedIndex: selectedIndex) }
+        .onAppear { headerAppeared = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { cardsAppeared = true } }
+        .confirmationDialog(
+            selectedIndex != nil ? "Accuse \(game.players[selectedIndex!].name)?" : "",
+            isPresented: $confirmShown, titleVisibility: .visible
+        ) {
+            Button("Lock it in — accuse them", role: .destructive) {
+                Haptics.notification(.warning)
+                game.revealResults(accusedIndex: selectedIndex)
+            }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("Make sure the whole group agrees before locking it in.") }
+        } message: {
+            Text("Make sure the whole group agrees. This can't be undone.")
+        }
     }
 }
 
-private struct PlayerAccuseCard: View {
-    let name: String; let isSelected: Bool; let action: () -> Void
+// MARK: - Accuse Card
+private struct AccuseCard: View {
+    let player: Player
+    let isSelected: Bool
+    let delay: Double
+    let action: () -> Void
+
+    @State private var shakeOffset: CGFloat = 0
+    @State private var bounceScale: CGFloat = 1.0
+
+    private var initials: String {
+        player.name.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined()
+            .ifEmpty(player.name.prefix(2).uppercased())
+    }
+
     var body: some View {
-        Button(action: action) {
+        Button(action: {
+            action()
+            if !isSelected { triggerSelectAnimation() }
+        }) {
             VStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(isSelected ? Color.mbOrange : Color.white.opacity(0.12)).frame(width: 56, height: 56)
-                    Text(String(name.prefix(1)).uppercased()).font(.system(size: 24, weight: .black, design: .rounded)).foregroundColor(.white)
+                    // Glow ring when selected
+                    if isSelected {
+                        Circle()
+                            .fill(Color.mbOrange.opacity(0.25))
+                            .frame(width: 72, height: 72)
+                            .blur(radius: 8)
+                    }
+                    Circle()
+                        .fill(isSelected
+                              ? LinearGradient(colors: [.mbOrange, .mbPink], startPoint: .topLeading, endPoint: .bottomTrailing)
+                              : LinearGradient(colors: [Color.white.opacity(0.1), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 58, height: 58)
+                        .shadow(color: isSelected ? Color.mbOrange.opacity(0.6) : .clear, radius: 14)
+
+                    Text(initials)
+                        .font(.system(size: 20, weight: .black, design: .rounded))
+                        .foregroundColor(.white)
                 }
-                Text(name).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
-                Text(isSelected ? "THE PICK" : " ").font(.system(size: 10, weight: .black, design: .rounded)).foregroundColor(.mbOrange).tracking(1.5)
+                .scaleEffect(bounceScale)
+
+                Text(player.name)
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+
+                Group {
+                    if isSelected {
+                        GlowBadge(text: "SUSPECT", color: .mbOrange)
+                    } else {
+                        Text(" ").font(.system(size: 10, design: .rounded))
+                    }
+                }
+                .frame(height: 22)
             }
-            .padding(.vertical, 16).frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 18).fill(isSelected ? Color.mbOrange.opacity(0.18) : Color.white.opacity(0.07)).overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(isSelected ? Color.mbOrange : Color.clear, lineWidth: 2)))
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(isSelected ? Color.mbOrange.opacity(0.14) : Color.white.opacity(0.06))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20)
+                            .strokeBorder(isSelected ? Color.mbOrange.opacity(0.7) : Color.white.opacity(0.08),
+                                          lineWidth: isSelected ? 2 : 1)
+                    )
+            )
+            .offset(x: shakeOffset)
             .scaleEffect(isSelected ? 1.04 : 1.0)
         }
+        .animation(.spring(response: 0.3, dampingFraction: 0.65), value: isSelected)
     }
+
+    private func triggerSelectAnimation() {
+        // Bounce the avatar
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.4)) { bounceScale = 1.35 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { bounceScale = 1.0 }
+        }
+        // Shake the card
+        let shakes: [CGFloat] = [-10, 9, -6, 5, -3, 0]
+        for (i, offset) in shakes.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.06) {
+                withAnimation(.spring(response: 0.15, dampingFraction: 0.5)) { shakeOffset = offset }
+            }
+        }
+    }
+}
+
+private extension String {
+    func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
+}
+private extension Substring {
+    func uppercased() -> String { String(self).uppercased() }
 }

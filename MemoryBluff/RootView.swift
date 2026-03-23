@@ -1,3 +1,6 @@
+// RootView.swift
+// Memory Bluff – Phase router (launched from SplashView)
+
 import SwiftUI
 
 struct RootView: View {
@@ -15,6 +18,9 @@ struct RootView: View {
             case .setup:
                 SetupView()
                     .transition(.move(edge: .trailing).combined(with: .opacity))
+            case .roundTransition:
+                RoundTransitionView { game.phase = .roleReveal }
+                    .transition(.opacity)
             case .roleReveal:
                 RoleRevealView()
                     .transition(.move(edge: .trailing).combined(with: .opacity))

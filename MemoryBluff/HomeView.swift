@@ -3,78 +3,196 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject var game: GameState
     @State private var showHowToPlay = false
+    @State private var showSettings = false
+    @State private var titleScale: CGFloat = 0.7
+    @State private var titleOpacity: CGFloat = 0
+    @State private var buttonsOffset: CGFloat = 40
+    @State private var buttonsOpacity: CGFloat = 0
+    @State private var cardFloat = false
+    @State private var showDrinkConfirm = false
 
     var body: some View {
         ZStack {
             MBBackground()
-            VStack(spacing: 32) {
+
+            VStack(spacing: 0) {
                 Spacer()
-                VStack(spacing: 6) {
-                    Text("🃏").font(.system(size: 64))
-                    Text("Memory Bluff")
-                        .font(.system(size: 42, weight: .black, design: .rounded))
-                        .foregroundStyle(LinearGradient(colors: [.mbYellow, .mbOrange], startPoint: .leading, endPoint: .trailing))
-                    Text("The party game of truth & lies")
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundColor(.white.opacity(0.7))
+
+                // ── Floating card + title ──────────────────
+                VStack(spacing: 20) {
+                    ZStack {
+                        // Shadow card behind
+                        RoundedRectangle(cornerRadius: 28)
+                            .fill(Color.mbPurple.opacity(0.3))
+                            .frame(width: 110, height: 110)
+                            .blur(radius: 20)
+                            .offset(y: 8)
+
+                        Text("🃏")
+                            .font(.system(size: 88))
+                            .shadow(color: .mbYellow.opacity(0.5), radius: 20)
+                            .offset(y: cardFloat ? -8 : 0)
+                            .animation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true), value: cardFloat)
+                    }
+
+                    VStack(spacing: 6) {
+                        Text("MEMORY")
+                            .font(.system(size: 16, weight: .black, design: .rounded))
+                            .foregroundColor(.white.opacity(0.5))
+                            .kerning(6)
+                        Text("Bluff")
+                            .font(.system(size: 58, weight: .black, design: .rounded))
+                            .foregroundStyle(LinearGradient(
+                                colors: [.mbYellow, .mbOrange],
+                                startPoint: .leading, endPoint: .trailing
+                            ))
+                            .shadow(color: .mbYellow.opacity(0.3), radius: 16)
+                    }
+                    .scaleEffect(titleScale)
+                    .opacity(titleOpacity)
                 }
+
                 Spacer()
-                VStack(spacing: 14) {
-                    MBButton(title: "Start Game", style: .primary) { game.phase = .setup }
-                    MBButton(title: "How to Play", style: .secondary) { showHowToPlay = true }
+
+                // ── Buttons ────────────────────────────────
+                VStack(spacing: 12) {
+                    MBButton(title: "Start Game", style: .primary, icon: "play.fill") {
+                        game.phase = .setup
+                    }
+                    HStack(spacing: 12) {
+                        MBButton(title: "How to Play", style: .secondary, icon: "questionmark.circle") {
+                            showHowToPlay = true
+                        }
+                        MBButton(title: "Settings", style: .secondary, icon: "gearshape.fill") {
+                            showSettings = true
+                        }
+                    }
+
+                    // Drinking mode
+                    Button {
+                        Haptics.impact(.light)
+                        if !game.drinkingMode { showDrinkConfirm = true }
+                        else { game.drinkingMode = false }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text(game.drinkingMode ? "🍺" : "🥤")
+                                .font(.system(size: 20))
+                                .animation(.bouncy, value: game.drinkingMode)
+                            Text(game.drinkingMode ? "Drinking Mode: ON" : "Drinking Mode: OFF")
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundColor(game.drinkingMode ? .mbYellow : .white.opacity(0.5))
+                            Spacer()
+                            ZStack {
+                                Capsule()
+                                    .fill(game.drinkingMode ? Color.mbYellow.opacity(0.25) : Color.white.opacity(0.08))
+                                    .frame(width: 44, height: 26)
+                                Circle()
+                                    .fill(game.drinkingMode ? Color.mbYellow : Color.white.opacity(0.3))
+                                    .frame(width: 20)
+                                    .offset(x: game.drinkingMode ? 9 : -9)
+                                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: game.drinkingMode)
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 14)
+                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16)
+                                .strokeBorder(game.drinkingMode ? Color.mbYellow.opacity(0.4) : Color.clear, lineWidth: 1.5)
+                        )
+                    }
                 }
-                .padding(.horizontal, 32)
-                HStack {
-                    Label("Drinking Mode", systemImage: "drop.fill")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.85))
-                    Spacer()
-                    Toggle("", isOn: $game.drinkingMode).tint(.mbOrange).labelsHidden()
-                }
-                .padding(.horizontal, 36)
-                .padding(.vertical, 14)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-                .padding(.horizontal, 32)
-                Spacer().frame(height: 20)
+                .padding(.horizontal, 28)
+                .offset(y: buttonsOffset)
+                .opacity(buttonsOpacity)
+
+                Spacer().frame(height: 40)
+            }
+        }
+        .onAppear {
+            cardFloat = true
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.65).delay(0.1)) {
+                titleScale = 1; titleOpacity = 1
+            }
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.7).delay(0.3)) {
+                buttonsOffset = 0; buttonsOpacity = 1
             }
         }
         .sheet(isPresented: $showHowToPlay) { HowToPlayView() }
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .confirmationDialog("🍺 Drinking Mode", isPresented: $showDrinkConfirm, titleVisibility: .visible) {
+            Button("Enable Drinking Mode") { game.drinkingMode = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Only enable if all players are of legal drinking age. Drink responsibly.")
+        }
     }
 }
 
+// MARK: - How To Play
 struct HowToPlayView: View {
     @Environment(\.dismiss) var dismiss
-    let steps: [(String, String, String)] = [
-        ("👁️", "Study the Image", "Everyone stares at the same photo for 6 seconds. Memorise everything."),
-        ("🤫", "Learn Your Role", "Each player secretly peeks their role card. Liars must bluff; truth-tellers tell the truth."),
-        ("🗣️", "Discuss", "Go around the group. Each player says one thing they saw. Debate, argue, call people out."),
-        ("👆", "Accuse", "As a group, agree on one person to accuse of lying."),
-        ("🏆", "Score", "Liar caught = truth-tellers +1 each.\nLiar survives = each liar +2.\nMost points wins!")
+    @State private var appeared = false
+
+    let steps: [(String, String, String, Color)] = [
+        ("👁️", "Study the Image", "Everyone stares at the same photo for 6 seconds. Memorise every detail.", .cyan),
+        ("🤫", "Learn Your Role", "Each player secretly peeks their role card. Liars must bluff convincingly.", .mbPurple),
+        ("🗣️", "State Your Fact", "Take turns saying one thing you saw. Liars invent believable facts.", .mbYellow),
+        ("🕵️", "Debate & Accuse", "Discuss, argue, call people out. As a group, accuse one person.", .mbOrange),
+        ("🏆", "Score Points", "Liar caught → truth-tellers +1 each.\nLiar survives → each liar +2.\nMost points after all rounds wins!", .mbPink)
     ]
+
     var body: some View {
         ZStack {
             MBBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+            VStack(spacing: 0) {
+                HStack {
                     Text("How to Play")
-                        .font(.system(size: 30, weight: .black, design: .rounded))
-                        .foregroundColor(.mbYellow)
-                        .padding(.top, 8)
-                    ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
-                        HStack(alignment: .top, spacing: 14) {
-                            Text(step.0).font(.title)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(step.1).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundColor(.white)
-                                Text(step.2).font(.system(size: 14, design: .rounded)).foregroundColor(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .padding(14)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                        .font(.system(size: 28, weight: .black, design: .rounded))
+                        .foregroundColor(.white)
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 28))
+                            .foregroundColor(.white.opacity(0.3))
                     }
-                    MBButton(title: "Got it!", style: .primary) { dismiss() }.padding(.top, 8)
                 }
                 .padding(24)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 14) {
+                        ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
+                            HStack(alignment: .top, spacing: 16) {
+                                ZStack {
+                                    Circle()
+                                        .fill(step.3.opacity(0.2))
+                                        .frame(width: 48, height: 48)
+                                    Text(step.0).font(.system(size: 24))
+                                }
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(step.1)
+                                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                                        .foregroundColor(.white)
+                                    Text(step.2)
+                                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                                        .foregroundColor(.white.opacity(0.6))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer()
+                            }
+                            .padding(16)
+                            .background(step.3.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(step.3.opacity(0.2), lineWidth: 1))
+                            .offset(x: appeared ? 0 : 60)
+                            .opacity(appeared ? 1 : 0)
+                            .animation(.spring(response: 0.5, dampingFraction: 0.7).delay(Double(i) * 0.07), value: appeared)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 30)
+                }
             }
         }
+        .onAppear { appeared = true }
     }
 }
