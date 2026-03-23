@@ -58,8 +58,7 @@ class GameState: ObservableObject {
     @Published var currentImageName: String = ""
     @Published var roleRevealIndex: Int = 0
     @Published var accusedPlayerIndex: Int? = nil
-
-    let imagePool: [String] = (1...8).map { "mb_img\($0)" }
+    @Published var selectedPackIDs: Set<String> = ["starter"]
 
     init() {
         let s = GameSettings.load()
@@ -93,7 +92,7 @@ class GameState: ObservableObject {
     }
 
     private func pickImage() {
-        currentImageName = imagePool.randomElement() ?? "mb_img1"
+        currentImageName = PackManager.shared.randomImage(from: selectedPackIDs)
     }
 
     func advanceRoleReveal() {

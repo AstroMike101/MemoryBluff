@@ -6,7 +6,9 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var game: GameState
     @Environment(\.dismiss) var dismiss
+    @ObservedObject var packs = PackManager.shared
     @State private var appeared = false
+    @State private var showStore = false
 
     var body: some View {
         ZStack {
@@ -31,6 +33,51 @@ struct SettingsView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
+
+                        // ── Premium banner ─────────────────
+                        if !packs.isPremiumUnlocked {
+                            Button { showStore = true } label: {
+                                HStack(spacing: 14) {
+                                    Text("✨").font(.system(size: 28))
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("Upgrade to Premium")
+                                            .font(.system(size: 15, weight: .black, design: .rounded))
+                                            .foregroundColor(.mbYellow)
+                                        Text("Unlock all packs + future features")
+                                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                                            .foregroundColor(.white.opacity(0.5))
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundColor(.mbYellow.opacity(0.6))
+                                }
+                                .padding(16)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 20)
+                                        .fill(Color.mbYellow.opacity(0.08))
+                                        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.mbYellow.opacity(0.3), lineWidth: 1.5))
+                                )
+                            }
+                        } else {
+                            HStack(spacing: 14) {
+                                Text("✨").font(.system(size: 28))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Premium Unlocked")
+                                        .font(.system(size: 15, weight: .black, design: .rounded))
+                                        .foregroundColor(.mbYellow)
+                                    Text("All packs and features are yours.")
+                                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                                        .foregroundColor(.white.opacity(0.5))
+                                }
+                                Spacer()
+                                Image(systemName: "checkmark.seal.fill")
+                                    .foregroundColor(.mbYellow)
+                                    .font(.system(size: 20))
+                            }
+                            .padding(16)
+                            .background(Color.mbYellow.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
+                        }
 
                         // ── Image Timer ────────────────────
                         SettingsCard(
@@ -167,6 +214,40 @@ struct SettingsView: View {
                             }
                         }
 
+                        // ── Dev tools (debug only) ─────────
+                        #if DEBUG
+                        Button {
+                            PackManager.shared.resetPremium()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "wrench.and.screwdriver")
+                                    .font(.system(size: 13, weight: .bold))
+                                Text("DEV: Reset Premium")
+                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                            }
+                            .foregroundColor(.red.opacity(0.6))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Color.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.red.opacity(0.2), lineWidth: 1))
+                        }
+                        Button {
+                            UserDefaults.standard.removeObject(forKey: "hasLaunched")
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.system(size: 13, weight: .bold))
+                                Text("DEV: Reset Onboarding")
+                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                            }
+                            .foregroundColor(.red.opacity(0.6))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Color.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.red.opacity(0.2), lineWidth: 1))
+                        }
+                        #endif
+
                         // ── About ──────────────────────────
                         VStack(spacing: 4) {
                             Text("Memory Bluff")
@@ -187,6 +268,7 @@ struct SettingsView: View {
             }
         }
         .onAppear { appeared = true }
+        .sheet(isPresented: $showStore) { StoreView() }
     }
 }
 

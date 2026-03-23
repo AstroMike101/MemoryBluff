@@ -159,7 +159,7 @@ private struct CountdownImageView: View {
                             Image(systemName: "timer")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(timerColor)
-                            Text("\(countdown)")
+                            Text("\(countdown)") 
                                 .font(.system(size: 22, weight: .black, design: .rounded))
                                 .foregroundColor(timerColor)
                                 .contentTransition(.numericText())

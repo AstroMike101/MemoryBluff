@@ -12,70 +12,96 @@ struct SplashView: View {
     @State private var taglineOpacity: CGFloat = 0
     @State private var bgFlash: CGFloat = 0
     @State private var done = false
+    @State private var showOnboarding = false
+
+    private var isFirstLaunch: Bool {
+        !UserDefaults.standard.bool(forKey: "hasLaunched")
+    }
 
     var body: some View {
-        if done {
-            RootView()
-                .transition(.opacity)
-        } else {
-            ZStack {
-                // Background
-                LinearGradient(
-                    colors: [Color.mbBgTop, Color.mbBgBottom],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .ignoresSafeArea()
-
-                // Flash overlay
-                Color.white.opacity(bgFlash).ignoresSafeArea()
-
-                // Ambient glow
-                Circle()
-                    .fill(Color.mbPurple.opacity(0.3))
-                    .frame(width: 300)
-                    .blur(radius: 70)
-                    .offset(y: -60)
-                    .opacity(cardOpacity)
-
-                VStack(spacing: 20) {
-                    Spacer()
-
-                    // ── Card ───────────────────────────────
-                    Text("🃏")
-                        .font(.system(size: 110))
-                        .shadow(color: .mbYellow.opacity(0.5), radius: 30)
-                        .scaleEffect(cardScale)
-                        .opacity(cardOpacity)
-                        .rotationEffect(.degrees(cardRotation))
-
-                    // ── Title ──────────────────────────────
-                    VStack(spacing: 4) {
-                        Text("MEMORY")
-                            .font(.system(size: 17, weight: .black, design: .rounded))
-                            .foregroundColor(.white.opacity(0.45))
-                            .kerning(7)
-                        Text("Bluff")
-                            .font(.system(size: 62, weight: .black, design: .rounded))
-                            .foregroundStyle(LinearGradient(
-                                colors: [.mbYellow, .mbOrange],
-                                startPoint: .leading, endPoint: .trailing
-                            ))
-                            .shadow(color: .mbYellow.opacity(0.35), radius: 20)
+        ZStack {
+            if showOnboarding {
+                OnboardingView {
+                    UserDefaults.standard.set(true, forKey: "hasLaunched")
+                    withAnimation(.easeInOut(duration: 0.4)) {
+                        showOnboarding = false
+                        done = true
                     }
-                    .offset(y: titleOffset)
-                    .opacity(titleOpacity)
-
-                    // ── Tagline ────────────────────────────
-                    Text("Can you spot the liar?")
-                        .font(.system(size: 16, weight: .medium, design: .rounded))
-                        .foregroundColor(.white.opacity(0.45))
-                        .opacity(taglineOpacity)
-
-                    Spacer()
                 }
+                .transition(.opacity)
+            } else if done {
+                RootView()
+                    .transition(.opacity)
+            } else {
+                ZStack {
+                    LinearGradient(
+                        colors: [Color.mbBgTop, Color.mbBgBottom],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .ignoresSafeArea()
+
+                    // Flash overlay
+                    Color.white.opacity(bgFlash).ignoresSafeArea()
+
+                    // Ambient glow
+                    Circle()
+                        .fill(Color.mbPurple.opacity(0.25))
+                        .frame(width: 300)
+                        .blur(radius: 70)
+                        .offset(y: -60)
+                        .opacity(cardOpacity)
+
+                    Circle()
+                        .fill(Color.mbOrange.opacity(0.15))
+                        .frame(width: 250)
+                        .blur(radius: 60)
+                        .offset(y: 80)
+                        .opacity(cardOpacity)
+
+                    VStack(spacing: 20) {
+                        Spacer()
+
+                        // ── Card ───────────────────────────
+                        Text("🃏")
+                            .font(.system(size: 110))
+                            .shadow(color: .mbYellow.opacity(0.5), radius: 30)
+                            .shadow(color: .mbOrange.opacity(0.3), radius: 50)
+                            .scaleEffect(cardScale)
+                            .opacity(cardOpacity)
+                            .rotationEffect(.degrees(cardRotation))
+
+                        // ── Title ──────────────────────────
+                        VStack(spacing: 4) {
+                            Text("MEMORY")
+                                .font(.system(size: 17, weight: .black, design: .rounded))
+                                .foregroundColor(.white.opacity(0.45))
+                                .kerning(7)
+                            Text("Bluff")
+                                .font(.system(size: 62, weight: .black, design: .rounded))
+                                .foregroundStyle(LinearGradient(
+                                    colors: [.mbYellow, .mbOrange],
+                                    startPoint: .leading, endPoint: .trailing
+                                ))
+                                .shadow(color: .mbYellow.opacity(0.35), radius: 20)
+                        }
+                        .offset(y: titleOffset)
+                        .opacity(titleOpacity)
+
+                        // ── Tagline ────────────────────────
+                        Text("Can you spot the liar?")
+                            .font(.system(size: 16, weight: .medium, design: .rounded))
+                            .foregroundColor(.white.opacity(0.45))
+                            .opacity(taglineOpacity)
+
+                        Spacer()
+                    }
+                }
+                .transition(.opacity)
             }
-            .onAppear { animate() }
         }
+        .animation(.easeInOut(duration: 0.4), value: showOnboarding)
+        .animation(.easeInOut(duration: 0.4), value: done)
+        .onAppear { animate() }
     }
 
     private func animate() {
@@ -102,15 +128,12 @@ struct SplashView: View {
             taglineOpacity = 1
         }
 
-        // 5 — transition to home
+        // 5 — route to onboarding or home
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-            withAnimation(.easeInOut(duration: 0.5)) { done = true }
+            withAnimation(.easeInOut(duration: 0.5)) {
+                if isFirstLaunch { showOnboarding = true }
+                else { done = true }
+            }
         }
     }
-}//
-//  SplashView.swift
-//  MemoryBluff
-//
-//  Created by Michael Chen on 3/23/26.
-//
-
+}
