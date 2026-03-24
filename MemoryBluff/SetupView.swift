@@ -13,7 +13,7 @@ struct SetupView: View {
 
     var body: some View {
         ZStack {
-            MBBackground()
+            MBBackground(showParticles: false)
             ScrollView {
                 VStack(spacing: 24) {
 

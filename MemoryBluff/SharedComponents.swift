@@ -2,12 +2,12 @@ import SwiftUI
 
 // MARK: - Brand Colors
 extension Color {
-    static let mbYellow    = Color(red: 1.00, green: 0.85, blue: 0.20)
-    static let mbOrange    = Color(red: 1.00, green: 0.48, blue: 0.18)
-    static let mbPurple    = Color(red: 0.48, green: 0.25, blue: 0.95)
-    static let mbPink      = Color(red: 0.95, green: 0.25, blue: 0.60)
-    static let mbBgTop     = Color(red: 0.07, green: 0.05, blue: 0.18)
-    static let mbBgBottom  = Color(red: 0.03, green: 0.02, blue: 0.12)
+    static let mbYellow   = Color(red: 1.00, green: 0.85, blue: 0.20)
+    static let mbOrange   = Color(red: 1.00, green: 0.48, blue: 0.18)
+    static let mbPurple   = Color(red: 0.48, green: 0.25, blue: 0.95)
+    static let mbPink     = Color(red: 0.95, green: 0.25, blue: 0.60)
+    static let mbBgTop    = Color(red: 0.07, green: 0.05, blue: 0.18)
+    static let mbBgBottom = Color(red: 0.03, green: 0.02, blue: 0.12)
 }
 
 // MARK: - Haptics
@@ -25,6 +25,7 @@ struct Haptics {
 
 // MARK: - Animated Background
 struct MBBackground: View {
+    var showParticles: Bool = true
     @State private var animate = false
     @State private var sparks: [Spark] = []
 
@@ -34,51 +35,58 @@ struct MBBackground: View {
                 colors: [.mbBgTop, .mbBgBottom],
                 startPoint: .top, endPoint: .bottom
             )
+            .ignoresSafeArea()
+
             Circle()
-                .fill(Color.mbPurple.opacity(0.18)).frame(width: 320).blur(radius: 60)
+                .fill(Color.mbPurple.opacity(0.18))
+                .frame(width: 320).blur(radius: 60)
                 .offset(x: animate ? 40 : -40, y: animate ? -60 : -80)
                 .animation(.easeInOut(duration: 7).repeatForever(autoreverses: true), value: animate)
+
             Circle()
-                .fill(Color.mbOrange.opacity(0.12)).frame(width: 260).blur(radius: 60)
+                .fill(Color.mbOrange.opacity(0.12))
+                .frame(width: 260).blur(radius: 60)
                 .offset(x: animate ? -60 : 60, y: animate ? 200 : 280)
                 .animation(.easeInOut(duration: 9).repeatForever(autoreverses: true), value: animate)
 
-            // Sparkle particles
-            ForEach(sparks) { spark in
-                Circle()
-                    .fill(spark.color)
-                    .frame(width: spark.size, height: spark.size)
-                    .position(spark.position)
-                    .opacity(spark.opacity)
+            if showParticles {
+                ForEach(sparks) { spark in
+                    Circle()
+                        .fill(spark.color)
+                        .frame(width: spark.size, height: spark.size)
+                        .position(spark.position)
+                        .opacity(spark.opacity)
+                }
             }
         }
         .ignoresSafeArea()
-        .onAppear {
-            animate = true
-            spawnSparks()
-        }
+        .onAppear { animate = true; if showParticles { spawnSparks() } }
     }
 
     private func spawnSparks() {
-        let colors: [Color] = [.mbYellow.opacity(0.7), .mbPurple.opacity(0.6), .white.opacity(0.5), .cyan.opacity(0.4)]
+        let colors: [Color] = [
+            .mbYellow.opacity(0.7),
+            .mbPurple.opacity(0.6),
+            .white.opacity(0.5),
+            .mbOrange.opacity(0.4)
+        ]
         let w = UIScreen.main.bounds.width
         let h = UIScreen.main.bounds.height
 
-        for i in 0..<18 {
-            let spark = Spark(
-                color: colors.randomElement()!,
-                size: CGFloat.random(in: 1.5...3.5),
-                position: CGPoint(x: .random(in: 0...w), y: .random(in: 0...h)),
-                opacity: Double.random(in: 0.2...0.7)
-            )
-            sparks.append(spark)
-
-            // Twinkle each spark independently
-            let delay = Double(i) * 0.3
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                withAnimation(.easeInOut(duration: Double.random(in: 1.8...3.2)).repeatForever(autoreverses: true)) {
-                    if let idx = sparks.firstIndex(where: { $0.id == spark.id }) {
-                        sparks[idx].opacity = Double.random(in: 0.05...0.15)
+        DispatchQueue.global(qos: .background).async {
+            let newSparks = (0..<14).map { _ in
+                Spark(
+                    color: colors.randomElement()!,
+                    size: CGFloat.random(in: 1.5...3.0),
+                    position: CGPoint(x: .random(in: 0...w), y: .random(in: 0...h)),
+                    opacity: Double.random(in: 0.3...0.7)
+                )
+            }
+            DispatchQueue.main.async {
+                self.sparks = newSparks
+                withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
+                    for i in self.sparks.indices {
+                        self.sparks[i].opacity = Double.random(in: 0.03...0.12)
                     }
                 }
             }
@@ -130,13 +138,13 @@ struct MBButton: View {
     private var bgGradient: LinearGradient {
         switch style {
         case .primary:
-            return LinearGradient(colors: [Color.mbYellow, Color(red: 1.0, green: 0.7, blue: 0.1)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            return LinearGradient(colors: [.mbYellow, Color(red: 1.0, green: 0.7, blue: 0.1)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .secondary:
-            return LinearGradient(colors: [Color.white.opacity(0.13), Color.white.opacity(0.07)], startPoint: .top, endPoint: .bottom)
+            return LinearGradient(colors: [.white.opacity(0.13), .white.opacity(0.07)], startPoint: .top, endPoint: .bottom)
         case .danger:
-            return LinearGradient(colors: [Color.mbOrange, Color.mbPink], startPoint: .topLeading, endPoint: .bottomTrailing)
+            return LinearGradient(colors: [.mbOrange, .mbPink], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .ghost:
-            return LinearGradient(colors: [Color.clear, Color.clear], startPoint: .top, endPoint: .bottom)
+            return LinearGradient(colors: [.clear, .clear], startPoint: .top, endPoint: .bottom)
         }
     }
     private var fgColor: Color {
@@ -207,8 +215,7 @@ struct ConfettiView: View {
             ConfettiParticle(
                 color: colors.randomElement()!,
                 size: CGFloat.random(in: 6...14),
-                position: CGPoint(x: CGFloat.random(in: 0...UIScreen.main.bounds.width),
-                                  y: -20),
+                position: CGPoint(x: CGFloat.random(in: 0...UIScreen.main.bounds.width), y: -20),
                 rotation: Double.random(in: 0...360),
                 opacity: 1
             )
