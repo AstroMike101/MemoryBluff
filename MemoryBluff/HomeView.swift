@@ -9,7 +9,6 @@ struct HomeView: View {
     @State private var buttonsOffset: CGFloat = 40
     @State private var buttonsOpacity: CGFloat = 0
     @State private var cardFloat = false
-    @State private var showDrinkConfirm = false
 
     var body: some View {
         ZStack {
@@ -21,7 +20,6 @@ struct HomeView: View {
                 // ── Floating card + title ──────────────────
                 VStack(spacing: 20) {
                     ZStack {
-                        // Shadow card behind
                         RoundedRectangle(cornerRadius: 28)
                             .fill(Color.mbPurple.opacity(0.3))
                             .frame(width: 110, height: 110)
@@ -67,46 +65,12 @@ struct HomeView: View {
                             showSettings = true
                         }
                     }
-
-                    // Drinking mode
-                    Button {
-                        Haptics.impact(.light)
-                        if !game.drinkingMode { showDrinkConfirm = true }
-                        else { game.drinkingMode = false }
-                    } label: {
-                        HStack(spacing: 10) {
-                            Text(game.drinkingMode ? "🍺" : "🥤")
-                                .font(.system(size: 20))
-                                .animation(.bouncy, value: game.drinkingMode)
-                            Text(game.drinkingMode ? "Drinking Mode: ON" : "Drinking Mode: OFF")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundColor(game.drinkingMode ? .mbYellow : .white.opacity(0.5))
-                            Spacer()
-                            ZStack {
-                                Capsule()
-                                    .fill(game.drinkingMode ? Color.mbYellow.opacity(0.25) : Color.white.opacity(0.08))
-                                    .frame(width: 44, height: 26)
-                                Circle()
-                                    .fill(game.drinkingMode ? Color.mbYellow : Color.white.opacity(0.3))
-                                    .frame(width: 20)
-                                    .offset(x: game.drinkingMode ? 9 : -9)
-                                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: game.drinkingMode)
-                            }
-                        }
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 14)
-                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16)
-                                .strokeBorder(game.drinkingMode ? Color.mbYellow.opacity(0.4) : Color.clear, lineWidth: 1.5)
-                        )
-                    }
                 }
                 .padding(.horizontal, 28)
                 .offset(y: buttonsOffset)
                 .opacity(buttonsOpacity)
 
-                Spacer().frame(height: 40)
+                Spacer().frame(height: 48)
             }
         }
         .onAppear {
@@ -120,12 +84,6 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showHowToPlay) { HowToPlayView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .confirmationDialog("🍺 Drinking Mode", isPresented: $showDrinkConfirm, titleVisibility: .visible) {
-            Button("Enable Drinking Mode") { game.drinkingMode = true }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Only enable if all players are of legal drinking age. Drink responsibly.")
-        }
     }
 }
 

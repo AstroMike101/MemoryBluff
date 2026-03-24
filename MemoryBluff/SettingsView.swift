@@ -8,7 +8,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) var dismiss
     @ObservedObject var packs = PackManager.shared
     @State private var appeared = false
-    @State private var showStore = false
+    @State private var showPaywall = false
 
     var body: some View {
         ZStack {
@@ -34,31 +34,9 @@ struct SettingsView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
 
-                        // ── Premium banner ─────────────────
+                        // ── Premium section ────────────────
                         if !packs.isPremiumUnlocked {
-                            Button { showStore = true } label: {
-                                HStack(spacing: 14) {
-                                    Text("✨").font(.system(size: 28))
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text("Upgrade to Premium")
-                                            .font(.system(size: 15, weight: .black, design: .rounded))
-                                            .foregroundColor(.mbYellow)
-                                        Text("Unlock all packs + future features")
-                                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                                            .foregroundColor(.white.opacity(0.5))
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundColor(.mbYellow.opacity(0.6))
-                                }
-                                .padding(16)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 20)
-                                        .fill(Color.mbYellow.opacity(0.08))
-                                        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.mbYellow.opacity(0.3), lineWidth: 1.5))
-                                )
-                            }
+                            SettingsPremiumBanner { showPaywall = true }
                         } else {
                             HStack(spacing: 14) {
                                 Text("✨").font(.system(size: 28))
@@ -77,6 +55,7 @@ struct SettingsView: View {
                             }
                             .padding(16)
                             .background(Color.mbYellow.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
+                            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.mbYellow.opacity(0.2), lineWidth: 1))
                         }
 
                         // ── Image Timer ────────────────────
@@ -268,7 +247,125 @@ struct SettingsView: View {
             }
         }
         .onAppear { appeared = true }
-        .sheet(isPresented: $showStore) { StoreView() }
+        .sheet(isPresented: $showPaywall) { OnboardingPaywallView(onSkip: { showPaywall = false }, onPurchase: { showPaywall = false }) }
+    }
+}
+
+// MARK: - Premium Banner (expands to show perks + plan selector)
+
+private struct SettingsPremiumBanner: View {
+    let onTap: () -> Void
+    @StateObject private var store = StoreKitManager.shared
+
+    let perks: [(String, String)] = [
+        ("🎴", "All premium image packs"),
+        ("😂", "Chaos Scenes, Travel, Party & more"),
+        ("🔮", "Every future pack — automatically"),
+        ("🎮", "Upcoming premium game features"),
+    ]
+
+    var body: some View {
+        VStack(spacing: 14) {
+            // Header
+            HStack(spacing: 12) {
+                Text("✨").font(.system(size: 28))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Upgrade to Premium")
+                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .foregroundColor(.mbYellow)
+                    Text("Unlock everything, forever.")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                Spacer()
+            }
+
+            // Perks
+            VStack(spacing: 8) {
+                ForEach(Array(perks.enumerated()), id: \.offset) { _, perk in
+                    HStack(spacing: 12) {
+                        Text(perk.0).font(.system(size: 18)).frame(width: 28)
+                        Text(perk.1)
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white.opacity(0.8))
+                        Spacer()
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.mbYellow)
+                            .font(.system(size: 14))
+                    }
+                }
+            }
+            .padding(12)
+            .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
+
+            // Price pills
+            HStack(spacing: 10) {
+                PricePill(
+                    title: "Lifetime",
+                    price: store.lifetimeDisplayPrice,
+                    badge: "BEST VALUE",
+                    color: .mbYellow
+                )
+                PricePill(
+                    title: "Monthly",
+                    price: "\(store.monthlyDisplayPrice)/mo",
+                    badge: nil,
+                    color: .mbOrange
+                )
+            }
+
+            // CTA
+            Button(action: onTap) {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.open.fill")
+                        .font(.system(size: 14, weight: .bold))
+                    Text("See Plans")
+                        .font(.system(size: 16, weight: .black, design: .rounded))
+                }
+                .foregroundColor(Color(red: 0.1, green: 0.06, blue: 0.0))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(
+                    LinearGradient(colors: [.mbYellow, .mbOrange], startPoint: .leading, endPoint: .trailing),
+                    in: RoundedRectangle(cornerRadius: 14)
+                )
+                .shadow(color: .mbYellow.opacity(0.3), radius: 10, y: 4)
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 20)
+                .fill(Color.mbYellow.opacity(0.06))
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.mbYellow.opacity(0.25), lineWidth: 1.5))
+        )
+    }
+}
+
+private struct PricePill: View {
+    let title: String
+    let price: String
+    let badge: String?
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if let badge {
+                Text(badge)
+                    .font(.system(size: 8, weight: .black, design: .rounded))
+                    .foregroundColor(color)
+                    .kerning(0.5)
+            }
+            Text(title)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundColor(.white.opacity(0.6))
+            Text(price)
+                .font(.system(size: 15, weight: .black, design: .rounded))
+                .foregroundColor(color)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(color.opacity(0.25), lineWidth: 1))
     }
 }
 
