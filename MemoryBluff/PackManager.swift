@@ -1,10 +1,3 @@
-//
-//  PackManager.swift
-//  MemoryBluff
-//
-//  Created by Michael Chen on 3/23/26.
-//
-
 // PackManager.swift
 // Memory Bluff – Image pack definitions + unlock state
 
@@ -34,8 +27,10 @@ class PackManager: ObservableObject {
     static let shared = PackManager()
 
     // StoreKit product ID — wire this up when ready for App Store
-    static let premiumProductID = "com.memorybluff.premium.lifetime"
-    static let premiumPrice = "$9.99"
+    static let premiumProductID        = "michaelchen.MemoryBluff.premium.lifetime"
+    static let premiumMonthlyProductID = "michaelchen.MemoryBluff.premium.monthly"
+    static let premiumPrice            = "$9.99"
+    static let premiumMonthlyPrice     = "$2.99"
 
     @Published var isPremiumUnlocked: Bool {
         didSet { UserDefaults.standard.set(isPremiumUnlocked, forKey: "isPremiumUnlocked") }

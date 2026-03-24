@@ -6,8 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		4C0937772F72476600160062 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4C0937762F72476600160062 /* StoreKit.framework */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		4C0936F62F70E01800160062 /* MemoryBluff.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MemoryBluff.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C0937762F72476600160062 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -23,6 +28,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4C0937772F72476600160062 /* StoreKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -33,6 +39,7 @@
 			isa = PBXGroup;
 			children = (
 				4C0936F82F70E01800160062 /* MemoryBluff */,
+				4C0937752F72476600160062 /* Frameworks */,
 				4C0936F72F70E01800160062 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -43,6 +50,14 @@
 				4C0936F62F70E01800160062 /* MemoryBluff.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		4C0937752F72476600160062 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				4C0937762F72476600160062 /* StoreKit.framework */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */

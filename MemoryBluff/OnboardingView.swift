@@ -314,7 +314,9 @@ struct OnboardingPaywallView: View {
                                 Image(systemName: "lock.open.fill")
                                     .font(.system(size: 15, weight: .bold))
                             }
-                            Text(purchasing ? "Processing…" : selectedPlan == .lifetime ? "Get Lifetime — $9.99" : "Start Monthly — $2.99/mo")
+                            Text(purchasing ? "Processing…" : selectedPlan == .lifetime
+                             ? "Get Lifetime — \(StoreKitManager.shared.lifetimeDisplayPrice)"
+                             : "Start Monthly — \(StoreKitManager.shared.monthlyDisplayPrice)/mo")
                                 .font(.system(size: 17, weight: .black, design: .rounded))
                         }
                         .foregroundColor(Color(red: 0.1, green: 0.06, blue: 0.0))
@@ -354,13 +356,15 @@ struct OnboardingPaywallView: View {
 
     private func handlePurchase() async {
         purchasing = true
-        // TODO: hook into StoreKitManager.shared.purchase() when ready
-        // For now simulate
-        try? await Task.sleep(nanoseconds: 1_500_000_000)
-        PackManager.shared.unlockPremium()
+        let productID = selectedPlan == .lifetime
+            ? PackManager.premiumProductID
+            : PackManager.premiumMonthlyProductID
+        let success = await StoreKitManager.shared.purchase(productID)
         purchasing = false
-        Haptics.notification(.success)
-        onPurchase()
+        if success {
+            Haptics.notification(.success)
+            onPurchase()
+        }
     }
 }
 

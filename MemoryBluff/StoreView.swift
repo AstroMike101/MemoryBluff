@@ -2,13 +2,18 @@
 // Memory Bluff – Premium upgrade sheet
 
 import SwiftUI
+import Combine
 
 struct StoreView: View {
     @Environment(\.dismiss) var dismiss
     @ObservedObject var packs = PackManager.shared
+    @StateObject private var store = StoreKitManager.shared
     @State private var appeared = false
     @State private var purchasing = false
     @State private var showSuccess = false
+    @State private var selectedPlan: PremiumPlan = .lifetime
+
+    enum PremiumPlan { case monthly, lifetime }
 
     var body: some View {
         ZStack {
@@ -85,15 +90,39 @@ struct StoreView: View {
                             .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
                             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.08), lineWidth: 1))
                             .padding(.top, 4)
+
+                            // ── Plan selector ──────────────
+                            VStack(spacing: 10) {
+                                StorePlanCard(
+                                    title: "Lifetime Access",
+                                    price: store.lifetimeDisplayPrice,
+                                    detail: "One-time payment. Yours forever.",
+                                    badge: "BEST VALUE",
+                                    badgeColor: .mbYellow,
+                                    isSelected: selectedPlan == .lifetime
+                                ) { selectedPlan = .lifetime }
+
+                                StorePlanCard(
+                                    title: "Monthly",
+                                    price: "\(store.monthlyDisplayPrice) / mo",
+                                    detail: "Cancel anytime.",
+                                    badge: nil,
+                                    badgeColor: .clear,
+                                    isSelected: selectedPlan == .monthly
+                                ) { selectedPlan = .monthly }
+                            }
+                            .offset(y: appeared ? 0 : 20)
+                            .opacity(appeared ? 1 : 0)
+                            .animation(.spring(response: 0.5, dampingFraction: 0.7).delay(0.4), value: appeared)
                         }
                         .padding(.horizontal, 20)
-                        .padding(.bottom, 120)
+                        .padding(.bottom, 140)
                     }
 
                     // ── Buy button ─────────────────────────
                     VStack(spacing: 10) {
                         Button {
-                            handlePurchase()
+                            Task { await handlePurchase() }
                         } label: {
                             HStack(spacing: 10) {
                                 if purchasing {
@@ -102,7 +131,9 @@ struct StoreView: View {
                                     Image(systemName: "lock.open.fill")
                                         .font(.system(size: 15, weight: .bold))
                                 }
-                                Text(purchasing ? "Processing…" : "Unlock Premium — \(PackManager.premiumPrice)")
+                                Text(purchasing ? "Processing…" : selectedPlan == .lifetime
+                                     ? "Get Lifetime — \(store.lifetimeDisplayPrice)"
+                                     : "Start Monthly — \(store.monthlyDisplayPrice)/mo")
                                     .font(.system(size: 17, weight: .black, design: .rounded))
                             }
                             .foregroundColor(Color(red: 0.1, green: 0.06, blue: 0.0))
@@ -117,13 +148,25 @@ struct StoreView: View {
                         .disabled(purchasing)
 
                         Button {
-                            // TODO: StoreKit restorePurchases()
-                            if PackManager.shared.isPremiumUnlocked { showSuccess = true }
+                            Task { await handleRestore() }
                         } label: {
                             Text("Restore Purchase")
                                 .font(.system(size: 13, weight: .medium, design: .rounded))
                                 .foregroundColor(.white.opacity(0.3))
                         }
+
+                        if let error = store.errorMessage {
+                            Text(error)
+                                .font(.system(size: 12, design: .rounded))
+                                .foregroundColor(.mbOrange)
+                                .multilineTextAlignment(.center)
+                        }
+
+                        Text("Recurring billing. Cancel anytime in App Store settings.")
+                            .font(.system(size: 10, design: .rounded))
+                            .foregroundColor(.white.opacity(0.2))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
                     }
                     .padding(.horizontal, 24)
                     .padding(.bottom, 36)
@@ -138,16 +181,92 @@ struct StoreView: View {
         .onAppear { appeared = true }
     }
 
-    private func handlePurchase() {
-        Haptics.impact(.medium)
+    private func handlePurchase() async {
         purchasing = true
-        // TODO: Replace with real StoreKit purchase before shipping
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            PackManager.shared.unlockPremium()
-            purchasing = false
+        let productID = selectedPlan == .lifetime
+            ? PackManager.premiumProductID
+            : PackManager.premiumMonthlyProductID
+        let success = await StoreKitManager.shared.purchase(productID)
+        purchasing = false
+        if success {
             Haptics.notification(.success)
             withAnimation { showSuccess = true }
         }
+    }
+
+    private func handleRestore() async {
+        purchasing = true
+        let success = await StoreKitManager.shared.restore()
+        purchasing = false
+        if success {
+            Haptics.notification(.success)
+            withAnimation { showSuccess = true }
+        }
+    }
+}
+
+// MARK: - Plan Card
+
+private struct StorePlanCard: View {
+    let title: String
+    let price: String
+    let detail: String
+    let badge: String?
+    let badgeColor: Color
+    let isSelected: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: { Haptics.selection(); onTap() }) {
+            HStack(spacing: 16) {
+                ZStack {
+                    Circle()
+                        .strokeBorder(isSelected ? Color.mbYellow : Color.white.opacity(0.2), lineWidth: 2)
+                        .frame(width: 22, height: 22)
+                    if isSelected {
+                        Circle()
+                            .fill(Color.mbYellow)
+                            .frame(width: 12, height: 12)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(title)
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                        if let badge {
+                            Text(badge)
+                                .font(.system(size: 9, weight: .black, design: .rounded))
+                                .foregroundColor(badgeColor)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(badgeColor.opacity(0.15), in: Capsule())
+                                .overlay(Capsule().strokeBorder(badgeColor.opacity(0.4), lineWidth: 1))
+                        }
+                    }
+                    Text(detail)
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundColor(.white.opacity(0.4))
+                }
+
+                Spacer()
+
+                Text(price)
+                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .foregroundColor(isSelected ? .mbYellow : .white.opacity(0.6))
+            }
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(isSelected ? Color.mbYellow.opacity(0.08) : Color.white.opacity(0.05))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(isSelected ? Color.mbYellow.opacity(0.5) : Color.white.opacity(0.1), lineWidth: isSelected ? 1.5 : 1)
+                    )
+            )
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
     }
 }
 
